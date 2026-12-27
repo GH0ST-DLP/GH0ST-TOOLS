@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1DB954" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>GHOST-TOOLS</title>
+  <style>
+    :root {
+      --bg: #121212;
+      --card: #181818;
+      --input: #242424;
+      --green: #1DB954;
+      --green-hover: #1ED760;
+      --text: #FFFFFF;
+      --muted: #B3B3B3;
+      --danger: #9B2C2C;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0; padding: 16px;
+      background: var(--bg); color: var(--text);
+      display: flex; justify-content: center;
+    }
+    .container { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 12px; }
+    h1 { margin: 4px 0 0; font-size: 24px; letter-spacing: 0.5px; }
+    .subtitle { margin: 2px 0 6px; font-size: 13px; color: var(--muted); }
+    .card { background: var(--card); border-radius: 14px; padding: 14px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    input[type="text"], input[type="url"] {
+      width: 100%; padding: 13px 14px; border-radius: 10px; border: 1px solid #333;
+      background: var(--input); color: var(--text); font-size: 15px; outline: none;
+    }
+    input:focus { border-color: var(--green); }
+    button {
+      border: none; border-radius: 10px; padding: 12px 16px; font-size: 14px;
+      font-weight: 700; cursor: pointer; transition: 0.15s;
+    }
+    .btn-green { background: var(--green); color: #000; flex: 1; }
+    .btn-green:active { background: var(--green-hover); }
+    .btn-dark { background: #2A2A2A; color: #FFF; }
+    .btn-danger { background: var(--danger); color: #FFF; padding: 8px 12px; font-size: 13px; }
+    .btn-danger:disabled { opacity: 0.4; cursor: default; }
+    .formats { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+    .fmt-btn {
+      background: #242424; color: var(--muted); padding: 8px 12px;
+      border-radius: 8px; font-size: 13px; font-weight: 600;
+    }
+    .fmt-btn.active { background: var(--green); color: #000; }
+    .status-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .status-text { font-size: 14px; font-weight: 600; }
+    .bar-wrap { width: 100%; height: 10px; background: #2A2A2A; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; width: 0%; background: var(--green); transition: width 0.2s; }
+    .logs {
+      margin-top: 10px; background: #101010; border-radius: 10px; padding: 10px;
+      height: 190px; overflow-y: auto; font-family: monospace; font-size: 12px;
+      color: #DCDCDC; white-space: pre-wrap; word-break: break-word;
+    }
+    .files { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+    .files li { margin: 3px 0; }
+    label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+      <div>
+        <h1>GHOST-TOOLS</h1>
+        <p class="subtitle" id="subtitleText">Wklej link ze Spotify, YouTube lub SoundCloud — pobierze się automatycznie.</p>
+      </div>
+      <div class="formats" style="margin-top:4px;">
+        <button class="fmt-btn" id="langPl" onclick="setLang('pl')">PL</button>
+        <button class="fmt-btn" id="langEn" onclick="setLang('en')">EN</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <input id="urlInput" type="url" placeholder="Wklej link tutaj..." autocomplete="off" />
+      <div class="row" style="margin-top: 10px;">
+        <button class="btn-dark" id="pasteBtn">Wklej</button>
+        <button class="btn-green" id="dlBtn">Pobierz</button>
+      </div>
+      <div class="formats" id="formats">
+        <button class="fmt-btn active" data-fmt="mp3">mp3</button>
+        <button class="fmt-btn" data-fmt="m4a">m4a</button>
+        <button class="fmt-btn" data-fmt="opus">opus</button>
+        <button class="fmt-btn" data-fmt="flac">flac</button>
+        <button class="fmt-btn" data-fmt="mp4">mp4 (yt-dlp)</button>
+      </div>
+      <div style="margin-top: 12px;">
+        <label for="dirInput" id="dirLabel">Folder zapisu:</label>
+        <input id="dirInput" type="text" />
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="status-head">
+        <span class="status-text" id="statusText">Gotowy — wklej link, aby rozpocząć.</span>
+        <button class="btn-danger" id="cancelBtn" disabled>Anuluj</button>
+      </div>
+      <div class="bar-wrap"><div class="bar-fill" id="barFill"></div></div>
+      <div class="logs" id="logsBox"></div>
+    </div>
+
+    <div class="card">
+      <div class="status-head" style="margin-bottom: 4px;">
+        <span class="status-text" id="recentLabel" style="font-size: 13px;">Ostatnio pobrane</span>
+      </div>
+      <ul class="files" id="filesList"><li>Brak plików</li></ul>
+    </div>
+  </div>
+
+  <script>
+    const urlInput = document.getElementById("urlInput");
+    const dirInput = document.getElementById("dirInput");
+    const pasteBtn = document.getElementById("pasteBtn");
+    const dlBtn = document.getElementById("dlBtn");
+    const cancelBtn = document.getElementById("cancelBtn");
+    const statusText = document.getElementById("statusText");
+    const barFill = document.getElementById("barFill");
+    const logsBox = document.getElementById("logsBox");
+    const filesList = document.getElementById("filesList");
+
+    let selectedFmt = localStorage.getItem("gh0st_fmt") || "mp3";
+    let currentLang = localStorage.getItem("gh0st_lang") || "pl";
+    let dirInitialized = false;
+
+    const I18N = {
+      pl: {
+        subtitle: "Wklej link ze Spotify, YouTube lub SoundCloud — pobierze się automatycznie.",
+        placeholder: "Wklej link tutaj...",
+        paste: "Wklej",
+        download: "Pobierz",
+        dir: "Folder zapisu:",
+        cancel: "Anuluj",
+        recent: "Ostatnio pobrane",
+        noFiles: "Brak plików",
+      },
+      en: {
+        subtitle: "Paste a Spotify, YouTube or SoundCloud link — download starts automatically.",
+        placeholder: "Paste link here...",
+        paste: "Paste",
+        download: "Download",
+        dir: "Output folder:",
+        cancel: "Cancel",
+        recent: "Recently downloaded",
+        noFiles: "No files",
+      },
+    };
+
+    function setLang(lang) {
+      currentLang = I18N[lang] ? lang : "pl";
+      localStorage.setItem("gh0st_lang", currentLang);
+      const t = I18N[currentLang];
+      document.getElementById("subtitleText").textContent = t.subtitle;
+      urlInput.placeholder = t.placeholder;
+      pasteBtn.textContent = t.paste;
+      dlBtn.textContent = t.download;
+      document.getElementById("dirLabel").textContent = t.dir;
+      cancelBtn.textContent = t.cancel;
+      document.getElementById("recentLabel").textContent = t.recent;
+      document.getElementById("langPl").classList.toggle("active", currentLang === "pl");
+      document.getElementById("langEn").classList.toggle("active", currentLang === "en");
+    }
+    setLang(currentLang);
+
+    document.querySelectorAll(".fmt-btn").forEach((btn) => {
+      if (btn.dataset.fmt === selectedFmt) btn.classList.add("active");
+      else btn.classList.remove("active");
+      btn.addEventListener("click", () => {
+        selectedFmt = btn.dataset.fmt;
+        localStorage.setItem("gh0st_fmt", selectedFmt);
+        document.querySelectorAll(".fmt-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      });
+    });
+
+    async function enqueueUrl(rawUrl) {
+      const url = (rawUrl || "").trim();
+      if (!url) return;
+      try {
+        const res = await fetch("/api/download", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url,
+            fmt: selectedFmt,
+            output_dir: dirInput.value.trim() || null,
+          }),
+        });
+        if (res.ok) {
+          urlInput.value = "";
+        } else {
+          const err = await res.json();
+          alert(err.detail || "Nieprawidłowy link");
+        }
+      } catch (e) {
+        alert("Brak połączenia z lokalnym serwerem GH0ST-DLP.");
+      }
+      refreshStatus();
+    }
+
+    urlInput.addEventListener("paste", () => {
+      setTimeout(() => {
+        const val = urlInput.value.trim();
+        if (val.startsWith("http://") || val.startsWith("https://")) {
+          enqueueUrl(val);
+        }
+      }, 60);
+    });
+
+    urlInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") enqueueUrl(urlInput.value);
+    });
+
+    dlBtn.addEventListener("click", () => enqueueUrl(urlInput.value));
+
+    pasteBtn.addEventListener("click", async () => {
+      try {
+        const text = (await navigator.clipboard.readText()).trim();
+        if (text) {
+          urlInput.value = text;
+          if (text.startsWith("http://") || text.startsWith("https://")) {
+            enqueueUrl(text);
+          }
+        }
+      } catch {
+        urlInput.focus();
+        alert("Przeglądarka zablokowała odczyt schowka — przytrzymaj palec w polu linku i wybierz Wklej.");
+      }
+    });
+
+    cancelBtn.addEventListener("click", async () => {
+      await fetch("/api/cancel", { method: "POST" });
+      refreshStatus();
+    });
+
+    async function refreshStatus() {
+      try {
+        const res = await fetch("/api/status");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!dirInitialized && data.output_dir) {
+          dirInput.value = localStorage.getItem("gh0st_dir") || data.output_dir;
+          dirInitialized = true;
+        }
+        statusText.textContent = data.status_text;
+        barFill.style.width = `${Math.round((data.progress || 0) * 100)}%`;
+        cancelBtn.disabled = !data.busy;
+
+        const atBottom = logsBox.scrollHeight - logsBox.scrollTop - logsBox.clientHeight < 30;
+        logsBox.textContent = (data.logs || []).join("\n");
+        if (atBottom) logsBox.scrollTop = logsBox.scrollHeight;
+
+        if (data.recent_files && data.recent_files.length) {
+          filesList.innerHTML = data.recent_files.map((f) => `<li>${f}</li>`).join("");
+        } else {
+          filesList.innerHTML = "<li>Brak plików</li>";
+        }
+      } catch {}
+    }
+
+    dirInput.addEventListener("change", () => {
+      localStorage.setItem("gh0st_dir", dirInput.value.trim());
+    });
+
+    refreshStatus();
+    setInterval(refreshStatus, 800);
+  </script>
+</body>
+</html>

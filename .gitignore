@@ -1,0 +1,21 @@
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# PyInstaller build artifacts
+build/
+dist/
+*.spec
+
+# Local user config & logs
+.media_downloader_config.json
+*.log
+*.tmp
+
+# OS files
+.DS_Store
+Thumbs.db
+*.desktop
