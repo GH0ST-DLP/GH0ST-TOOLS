@@ -63,6 +63,8 @@ chmod +x build_linux.sh
 
 ### Android (Termux + Web UI / PWA)
 
+> **Important:** On Android (Termux), dependencies and the server **must be installed and run inside a Python `.venv` virtual environment** to avoid system package conflicts (`externally-managed-environment`).
+
 1. Install **Termux** (recommended from F-Droid or GitHub Releases).
 2. Inside Termux:
    ```bash
@@ -71,6 +73,12 @@ chmod +x build_linux.sh
    chmod +x install_termux.sh start_android.sh
    ./install_termux.sh
    ./start_android.sh
+   ```
+   *(If you prefer manual setup/launch inside `.venv`:)*
+   ```bash
+   python -m venv .venv
+   .venv/bin/pip install -r requirements.txt
+   .venv/bin/python server.py
    ```
 3. Open `http://127.0.0.1:8765` in Chrome and tap **Add to Home Screen / Install App** to use **GHOST-TOOLS** like a native app, or share links directly from other apps via **Share -> Termux**.
 
