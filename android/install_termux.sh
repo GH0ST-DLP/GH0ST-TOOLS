@@ -7,9 +7,11 @@ echo "=== Instalacja GHOST-TOOLS dla Androida (Termux) ==="
 termux-setup-storage || true
 
 pkg update -y && pkg upgrade -y
-pkg install -y python ffmpeg git curl
+pkg install -y python ffmpeg git curl clang make binutils rust pkg-config
+# Prebuilt Termux packages (if available) to avoid compiling pydantic-core / pillow from source:
+pkg install -y python-pydantic python-pillow 2>/dev/null || true
 
-python -m venv "$APP_DIR/.venv"
+python -m venv --system-site-packages "$APP_DIR/.venv"
 "$APP_DIR/.venv/bin/pip" install --upgrade pip
 "$APP_DIR/.venv/bin/pip" install -r "$APP_DIR/requirements.txt"
 
