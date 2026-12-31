@@ -63,26 +63,95 @@ chmod +x build_linux.sh
 
 ### Android (Termux + Web UI / PWA)
 
-> **Important:** On Android (Termux), dependencies and the server **must be installed and run inside a Python `.venv` virtual environment** to avoid system package conflicts (`externally-managed-environment`).
+> **Important:** On Android (Termux), dependencies and the server **must be installed and run inside a Python `.venv` virtual environment** with `--system-site-packages` to avoid system package conflicts and native build issues.
 
-1. Install **Termux** (recommended from F-Droid or GitHub Releases).
-2. Inside Termux:
+#### Step-by-Step Guide (Beginner Friendly)
+
+1. **Install Termux:**
+   - Download and install **Termux** from **F-Droid** or **GitHub Releases** (do **not** use the outdated Google Play Store version).
+2. **Open Termux and paste these commands one by one (press Enter after each):**
+   - Grant access to your phone's storage (tap **Allow** on the popup):
+     ```bash
+     termux-setup-storage
+     ```
+   - Update packages and install Git:
+     ```bash
+     pkg update -y && pkg install -y git
+     ```
+   - Download **GHOST-TOOLS**:
+     ```bash
+     git clone https://github.com/GH0ST-DLP/GH0ST-TOOLS.git
+     ```
+   - Enter the Android folder and make the scripts executable:
+     ```bash
+     cd GH0ST-TOOLS/android
+     chmod +x install_termux.sh start_android.sh
+     ```
+   - Run the automatic installer (this installs Python, FFmpeg, Rust, creates `.venv`, and installs all dependencies — wait a few minutes until it finishes):
+     ```bash
+     ./install_termux.sh
+     ```
+3. **Start GHOST-TOOLS:**
    ```bash
-   git clone https://github.com/GH0ST-DLP/GH0ST-TOOLS.git
-   cd GH0ST-TOOLS/android
-   chmod +x install_termux.sh start_android.sh
-   ./install_termux.sh
    ./start_android.sh
    ```
-   *(If you prefer manual setup/launch inside `.venv`:)*
+   - Your browser will open `http://127.0.0.1:8765` automatically (if not, open Chrome and go to `http://127.0.0.1:8765`).
+   - In Chrome, tap the **three dots menu (⋮) -> Add to Home screen / Install app** to get a **GHOST-TOOLS** icon on your phone.
+   - Downloaded files are saved in your phone's **`Downloads/GH0ST-DLP`** folder.
+4. **Next time you want to use it:**
+   - Just open Termux and type:
+     ```bash
+     ~/GH0ST-TOOLS/android/start_android.sh
+     ```
+   - Or share any link directly from Spotify / YouTube via **Share -> Termux**.
+
+<details>
+<summary>🇵🇱 Instrukcja krok po kroku po polsku (jak dla początkujących — kliknij, aby rozwinąć)</summary>
+
+1. **Zainstaluj Termux:**
+   - Pobierz i zainstaluj aplikację **Termux** ze sklepu **F-Droid** albo z **GitHub Releases** (**nie** instaluj starej wersji ze Sklepu Google Play, bo nie działa poprawnie).
+2. **Otwórz Termux i wklejaj po kolei poniższe komendy (po każdej naciśnij Enter):**
+   - Daj Termuxowi dostęp do pamięci telefonu (kliknij **Zezwól**, gdy wyskoczy okienko):
+     ```bash
+     termux-setup-storage
+     ```
+   - Zaktualizuj listę paczek i zainstaluj Git (jeśli zapyta o coś w trakcie, wpisz `Y` i naciśnij Enter):
+     ```bash
+     pkg update -y && pkg install -y git
+     ```
+   - Pobierz projekt **GHOST-TOOLS**:
+     ```bash
+     git clone https://github.com/GH0ST-DLP/GH0ST-TOOLS.git
+     ```
+   - Wejdź do folderu dla Androida i nadaj uprawnienia do uruchomienia:
+     ```bash
+     cd GH0ST-TOOLS/android
+     chmod +x install_termux.sh start_android.sh
+     ```
+   - Uruchom automatyczny instalator (pobierze Pythona, FFmpeg, Rusta, utworzy środowisko `.venv` i zainstaluje wszystko za Ciebie — poczekaj cierpliwie kilka minut, aż skończy):
+     ```bash
+     ./install_termux.sh
+     ```
+3. **Uruchom aplikację:**
    ```bash
-   pkg install -y python ffmpeg clang make binutils rust pkg-config
-   pkg install -y python-pydantic python-pillow 2>/dev/null || true
-   python -m venv --system-site-packages .venv
-   .venv/bin/pip install -r requirements.txt
+   ./start_android.sh
+   ```
+   - Przeglądarka sama otworzy stronę `http://127.0.0.1:8765` (jeśli nie, otwórz Chrome i wpisz ten adres ręcznie).
+   - W Chrome kliknij **trzy kropki w rogu (⋮) -> Dodaj do ekranu głównego / Zainstaluj aplikację**, żeby mieć ikonę **GHOST-TOOLS** jak zwykłą apkę.
+   - Pobrane piosenki i filmy znajdziesz w pamięci telefonu w folderze **`Pobrane / GH0ST-DLP`** (`Download/GH0ST-DLP`).
+4. **Jak uruchomić następnym razem (już bez instalowania):**
+   - Otwórz Termux i wpisz tylko jedną komendę:
+     ```bash
+     ~/GH0ST-TOOLS/android/start_android.sh
+     ```
+   - Możesz też w aplikacji Spotify lub YouTube kliknąć **Udostępnij -> Termux**, a link pobierze się automatycznie.
+5. **Ręczne uruchamianie w `.venv` (opcjonalnie, gdybyś chciał wpisywać ręcznie):**
+   ```bash
+   cd ~/GH0ST-TOOLS/android
    .venv/bin/python server.py
    ```
-3. Open `http://127.0.0.1:8765` in Chrome and tap **Add to Home Screen / Install App** to use **GHOST-TOOLS** like a native app, or share links directly from other apps via **Share -> Termux**.
+
+</details>
 
 ---
 
