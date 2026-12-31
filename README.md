@@ -76,7 +76,9 @@ chmod +x build_linux.sh
    ```
    *(If you prefer manual setup/launch inside `.venv`:)*
    ```bash
-   python -m venv .venv
+   pkg install -y python ffmpeg clang make binutils rust pkg-config
+   pkg install -y python-pydantic python-pillow 2>/dev/null || true
+   python -m venv --system-site-packages .venv
    .venv/bin/pip install -r requirements.txt
    .venv/bin/python server.py
    ```
