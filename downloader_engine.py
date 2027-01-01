@@ -20,9 +20,17 @@ SPOTIFY_URL_RE = re.compile(
     re.IGNORECASE,
 )
 
+TIMESTAMP_RE = re.compile(r"^\d+(?::[0-5]?\d){0,2}(?:\.\d+)?$")
+
 AUDIO_FORMATS = ("mp3", "m4a", "opus", "flac")
 VIDEO_FORMATS = ("mp4",)
 ALL_FORMATS = AUDIO_FORMATS + VIDEO_FORMATS
+
+
+def is_valid_timestamp(text: str) -> bool:
+    """Return True if text is empty or a valid SS / MM:SS / HH:MM:SS timestamp."""
+    text = text.strip()
+    return not text or bool(TIMESTAMP_RE.match(text))
 
 
 def is_valid_url(text: str) -> bool:
@@ -63,6 +71,8 @@ class DownloadTask:
     url: str
     output_dir: str
     fmt: str = "mp3"
+    start_time: str = ""
+    end_time: str = ""
 
     @property
     def engine_name(self) -> str:
@@ -129,9 +139,94 @@ class DownloaderEngine:
                 "[Uwaga] Nie znaleziono ffmpeg w systemie. Konwersja/tagowanie audio może się nie powieść."
             )
 
+        start_t = task.start_time.strip()
+        end_t = task.end_time.strip()
+        before_snapshot = self._snapshot_dir(task.output_dir) if (start_t or end_t) else {}
+
         if is_spotify_url(task.url):
-            return self._run_spotdl(task, ffmpeg_path)
-        return self._run_ytdlp(task, ffmpeg_path)
+            ok = self._run_spotdl(task, ffmpeg_path)
+        else:
+            ok = self._run_ytdlp(task, ffmpeg_path)
+
+        if ok and (start_t or end_t):
+            self._trim_new_files(task.output_dir, before_snapshot, start_t, end_t, ffmpeg_path)
+        return ok
+
+    @staticmethod
+    def _snapshot_dir(output_dir: str) -> dict[Path, int]:
+        snap: dict[Path, int] = {}
+        try:
+            for p in Path(output_dir).iterdir():
+                if p.is_file():
+                    snap[p] = p.stat().st_mtime_ns
+        except OSError:
+            pass
+        return snap
+
+    def _trim_new_files(
+        self,
+        output_dir: str,
+        before: dict[Path, int],
+        start_t: str,
+        end_t: str,
+        ffmpeg_path: Optional[str],
+    ) -> None:
+        if not ffmpeg_path:
+            self._on_log("[Przycinanie] Brak ffmpeg — pomijam przycinanie.")
+            return
+        after = self._snapshot_dir(output_dir)
+        targets = [p for p, mtime in after.items() if p not in before or before[p] != mtime]
+        if not targets:
+            return
+
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+        for src in targets:
+            tmp = src.with_name(f".trim_{src.name}")
+            cmd = [ffmpeg_path, "-y"]
+            if start_t:
+                cmd.extend(["-ss", start_t])
+            if end_t:
+                cmd.extend(["-to", end_t])
+            cmd.extend(["-i", str(src), "-c", "copy", str(tmp)])
+            try:
+                self._on_progress(0.95, f"ffmpeg: Przycinanie {src.name}...")
+                res = subprocess.run(
+                    cmd,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    creationflags=creationflags,
+                )
+                if res.returncode != 0 or not tmp.is_file():
+                    # Fallback with re-encode if stream copy fails
+                    cmd_re = [ffmpeg_path, "-y"]
+                    if start_t:
+                        cmd_re.extend(["-ss", start_t])
+                    if end_t:
+                        cmd_re.extend(["-to", end_t])
+                    cmd_re.extend(["-i", str(src), str(tmp)])
+                    res = subprocess.run(
+                        cmd_re,
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                        creationflags=creationflags,
+                    )
+                if res.returncode == 0 and tmp.is_file():
+                    os.replace(tmp, src)
+                    self._on_log(
+                        f"[Przycinanie] Przycięto {src.name} ({start_t or '0'} -> {end_t or 'koniec'})."
+                    )
+                else:
+                    if tmp.exists():
+                        tmp.unlink(missing_ok=True)
+                    self._on_log(f"[Przycinanie] Błąd przycinania {src.name}: {res.stderr.strip()}")
+            except Exception as exc:
+                if tmp.exists():
+                    tmp.unlink(missing_ok=True)
+                self._on_log(f"[Przycinanie] Błąd: {exc}")
 
     def _run_ytdlp(self, task: DownloadTask, ffmpeg_path: Optional[str]) -> bool:
         self._on_log(f"[yt-dlp] Start: {task.url} ({task.fmt})")

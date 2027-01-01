@@ -88,6 +88,16 @@
         <button class="fmt-btn" data-fmt="flac">flac</button>
         <button class="fmt-btn" data-fmt="mp4">mp4 (yt-dlp)</button>
       </div>
+      <div class="row" style="margin-top: 10px;">
+        <div style="flex:1;">
+          <label for="startInput" id="startLabel">Wytnij od:</label>
+          <input id="startInput" type="text" placeholder="00:00" />
+        </div>
+        <div style="flex:1;">
+          <label for="endInput" id="endLabel">Do:</label>
+          <input id="endInput" type="text" placeholder="01:30" />
+        </div>
+      </div>
       <div style="margin-top: 12px;">
         <label for="dirInput" id="dirLabel">Folder zapisu:</label>
         <input id="dirInput" type="text" />
@@ -136,6 +146,8 @@
         cancel: "Anuluj",
         recent: "Ostatnio pobrane",
         noFiles: "Brak plików",
+        startLabel: "Wytnij od:",
+        endLabel: "Do:",
       },
       en: {
         subtitle: "Paste a Spotify, YouTube or SoundCloud link — download starts automatically.",
@@ -146,6 +158,8 @@
         cancel: "Cancel",
         recent: "Recently downloaded",
         noFiles: "No files",
+        startLabel: "Trim from:",
+        endLabel: "To:",
       },
     };
 
@@ -160,6 +174,8 @@
       document.getElementById("dirLabel").textContent = t.dir;
       cancelBtn.textContent = t.cancel;
       document.getElementById("recentLabel").textContent = t.recent;
+      document.getElementById("startLabel").textContent = t.startLabel;
+      document.getElementById("endLabel").textContent = t.endLabel;
       document.getElementById("langPl").classList.toggle("active", currentLang === "pl");
       document.getElementById("langEn").classList.toggle("active", currentLang === "en");
     }
@@ -186,6 +202,8 @@
             url,
             fmt: selectedFmt,
             output_dir: dirInput.value.trim() || null,
+            start_time: document.getElementById("startInput").value.trim(),
+            end_time: document.getElementById("endInput").value.trim(),
           }),
         });
         if (res.ok) {

@@ -21,6 +21,7 @@ from downloader_engine import (
     DownloadTask,
     DownloaderEngine,
     is_spotify_url,
+    is_valid_timestamp,
     is_valid_url,
 )
 
@@ -55,6 +56,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "queued": "[Kolejka] Dodano ({engine}): {url} [w kolejce: {qsize}]",
         "cancelling": "[Info] Anulowanie bieżącego pobierania...",
         "clipboard_detected": "[Schowek] Wykryto nowy link.",
+        "trim_label": "Wytnij fragment:",
+        "trim_from": "Od (np. 00:30)",
+        "trim_to": "Do (np. 01:45)",
+        "invalid_trim": "[Błąd] Nieprawidłowy czas przycinania (użyj np. 00:30 lub 1:25).",
     },
     "en": {
         "subtitle": "Paste a Spotify, YouTube, SoundCloud or other link — download starts automatically.",
@@ -77,6 +82,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "queued": "[Queue] Added ({engine}): {url} [in queue: {qsize}]",
         "cancelling": "[Info] Cancelling current download...",
         "clipboard_detected": "[Clipboard] New link detected.",
+        "trim_label": "Trim:",
+        "trim_from": "From (e.g. 00:30)",
+        "trim_to": "To (e.g. 01:45)",
+        "invalid_trim": "[Error] Invalid trim timestamp (use e.g. 00:30 or 1:25).",
     },
 }
 
@@ -296,6 +305,35 @@ class MediaDownloaderApp(ctk.CTk):
         )
         self.watch_switch.grid(row=0, column=2, sticky="w")
 
+        # Trim row (optional start/end time)
+        trim_row = ctk.CTkFrame(settings_card, fg_color="transparent")
+        trim_row.grid(row=2, column=0, columnspan=4, padx=14, pady=(0, 12), sticky="ew")
+
+        self.trim_label = ctk.CTkLabel(trim_row, text=self._t("trim_label"), text_color=TEXT_MUTED)
+        self.trim_label.grid(row=0, column=0, padx=(0, 8), sticky="w")
+
+        self.start_var = ctk.StringVar()
+        self.start_entry = ctk.CTkEntry(
+            trim_row,
+            textvariable=self.start_var,
+            placeholder_text=self._t("trim_from"),
+            width=140,
+            fg_color=INPUT_BG,
+            border_color="#333333",
+        )
+        self.start_entry.grid(row=0, column=1, padx=(0, 8), sticky="w")
+
+        self.end_var = ctk.StringVar()
+        self.end_entry = ctk.CTkEntry(
+            trim_row,
+            textvariable=self.end_var,
+            placeholder_text=self._t("trim_to"),
+            width=140,
+            fg_color=INPUT_BG,
+            border_color="#333333",
+        )
+        self.end_entry.grid(row=0, column=2, sticky="w")
+
         # Progress & log card
         log_card = ctk.CTkFrame(self, fg_color=CARD_BG, corner_radius=12)
         log_card.grid(row=3, column=0, padx=20, pady=(6, 18), sticky="nsew")
@@ -429,6 +467,9 @@ class MediaDownloaderApp(ctk.CTk):
         self.open_dir_btn.configure(text=self._t("open"))
         self.format_label.configure(text=self._t("format"))
         self.watch_switch.configure(text=self._t("watch_clipboard"))
+        self.trim_label.configure(text=self._t("trim_label"))
+        self.start_entry.configure(placeholder_text=self._t("trim_from"))
+        self.end_entry.configure(placeholder_text=self._t("trim_to"))
         self.cancel_btn.configure(text=self._t("cancel"))
         if not self.is_downloading:
             self.status_label.configure(text=self._t("ready"))
@@ -536,10 +577,17 @@ class MediaDownloaderApp(ctk.CTk):
         self.url_var.set("")
 
     def _enqueue_url(self, url: str) -> None:
+        start_t = self.start_var.get().strip()
+        end_t = self.end_var.get().strip()
+        if not is_valid_timestamp(start_t) or not is_valid_timestamp(end_t):
+            self.append_log(self._t("invalid_trim"))
+            return
         task = DownloadTask(
             url=url,
             output_dir=self.dir_var.get(),
             fmt=self.format_var.get(),
+            start_time=start_t,
+            end_time=end_t,
         )
         self.task_queue.put(task)
         qsize = self.task_queue.qsize()

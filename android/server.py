@@ -20,6 +20,7 @@ from downloader_engine import (
     DownloaderEngine,
     default_output_dir,
     is_spotify_url,
+    is_valid_timestamp,
     is_valid_url,
 )
 
@@ -79,6 +80,8 @@ class DownloadRequest(BaseModel):
     url: str
     fmt: str = "mp3"
     output_dir: str | None = None
+    start_time: str = ""
+    end_time: str = ""
 
 
 @app.get("/")
@@ -105,11 +108,15 @@ def enqueue_download(req: DownloadRequest) -> dict:
     url = req.url.strip()
     if not is_valid_url(url):
         raise HTTPException(status_code=400, detail="Nieprawidłowy adres URL")
+    start_t = req.start_time.strip()
+    end_t = req.end_time.strip()
+    if not is_valid_timestamp(start_t) or not is_valid_timestamp(end_t):
+        raise HTTPException(status_code=400, detail="Nieprawidłowy format czasu (użyj np. 00:30)")
     fmt = req.fmt if req.fmt in ALL_FORMATS else "mp3"
     out_dir = (req.output_dir or status_state["output_dir"]).strip() or default_output_dir()
     with state_lock:
         status_state["output_dir"] = out_dir
-    task = DownloadTask(url=url, output_dir=out_dir, fmt=fmt)
+    task = DownloadTask(url=url, output_dir=out_dir, fmt=fmt, start_time=start_t, end_time=end_t)
     task_queue.put(task)
     eng = "Spotify (spotDL)" if is_spotify_url(url) else "yt-dlp"
     append_log(f"[Kolejka] Dodano ({eng}): {url} [w kolejce: {task_queue.qsize()}]")

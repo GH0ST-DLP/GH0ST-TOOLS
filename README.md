@@ -12,9 +12,10 @@ A modern, cross-platform **Desktop (Linux & Windows)** and **Android (Termux + P
 - **Paste & Download**
   - Simply paste a URL (`Ctrl+V`, right-click menu, or the **Paste** button) — downloads start automatically and queue cleanly.
   - Optional **Clipboard Monitor** toggle for hands-free queueing whenever you copy a supported link.
-- **Format Selection**
+- **Format Selection & Trimming**
   - Audio: `mp3`, `m4a`, `opus`, `flac`
   - Video (`yt-dlp` sources): `mp4`
+  - Optional **Trim (`From` / `To`)** timestamps (e.g. `00:30` to `01:45`) powered by `ffmpeg` for both Spotify and `yt-dlp` downloads.
 - **Bilingual UI (`PL` / `EN`)**
   - Instant Polish / English language switcher in the top-right corner, persisted across sessions.
 - **Android Companion (`android/`)**
