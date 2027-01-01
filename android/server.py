@@ -20,8 +20,8 @@ from downloader_engine import (
     DownloaderEngine,
     default_output_dir,
     is_spotify_url,
-    is_valid_timestamp,
     is_valid_url,
+    validate_trim_range,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -110,8 +110,8 @@ def enqueue_download(req: DownloadRequest) -> dict:
         raise HTTPException(status_code=400, detail="Nieprawidłowy adres URL")
     start_t = req.start_time.strip()
     end_t = req.end_time.strip()
-    if not is_valid_timestamp(start_t) or not is_valid_timestamp(end_t):
-        raise HTTPException(status_code=400, detail="Nieprawidłowy format czasu (użyj np. 00:30)")
+    if not validate_trim_range(start_t, end_t):
+        raise HTTPException(status_code=400, detail="Nieprawidłowy zakres czasu (użyj np. 00:30 -> 01:45)")
     fmt = req.fmt if req.fmt in ALL_FORMATS else "mp3"
     out_dir = (req.output_dir or status_state["output_dir"]).strip() or default_output_dir()
     with state_lock:

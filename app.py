@@ -21,8 +21,8 @@ from downloader_engine import (
     DownloadTask,
     DownloaderEngine,
     is_spotify_url,
-    is_valid_timestamp,
     is_valid_url,
+    validate_trim_range,
 )
 
 CONFIG_PATH = Path.home() / ".media_downloader_config.json"
@@ -56,10 +56,14 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "queued": "[Kolejka] Dodano ({engine}): {url} [w kolejce: {qsize}]",
         "cancelling": "[Info] Anulowanie bieżącego pobierania...",
         "clipboard_detected": "[Schowek] Wykryto nowy link.",
-        "trim_label": "Wytnij fragment:",
-        "trim_from": "Od (np. 00:30)",
-        "trim_to": "Do (np. 01:45)",
-        "invalid_trim": "[Błąd] Nieprawidłowy czas przycinania (użyj np. 00:30 lub 1:25).",
+        "trim_toggle": "Przytnij fragment",
+        "trim_from_lbl": "Od:",
+        "trim_to_lbl": "Do:",
+        "trim_from": "00:30",
+        "trim_to": "01:45",
+        "trim_clear": "Wyczyść",
+        "trim_hint": "(np. MM:SS lub sekundy)",
+        "invalid_trim": "[Błąd] Nieprawidłowy zakres czasu (użyj np. Od: 00:30, Do: 01:45; Od < Do).",
     },
     "en": {
         "subtitle": "Paste a Spotify, YouTube, SoundCloud or other link — download starts automatically.",
@@ -82,10 +86,14 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "queued": "[Queue] Added ({engine}): {url} [in queue: {qsize}]",
         "cancelling": "[Info] Cancelling current download...",
         "clipboard_detected": "[Clipboard] New link detected.",
-        "trim_label": "Trim:",
-        "trim_from": "From (e.g. 00:30)",
-        "trim_to": "To (e.g. 01:45)",
-        "invalid_trim": "[Error] Invalid trim timestamp (use e.g. 00:30 or 1:25).",
+        "trim_toggle": "Trim segment",
+        "trim_from_lbl": "From:",
+        "trim_to_lbl": "To:",
+        "trim_from": "00:30",
+        "trim_to": "01:45",
+        "trim_clear": "Clear",
+        "trim_hint": "(e.g. MM:SS or seconds)",
+        "invalid_trim": "[Error] Invalid trim range (e.g. From: 00:30, To: 01:45; From < To).",
     },
 }
 
@@ -305,34 +313,69 @@ class MediaDownloaderApp(ctk.CTk):
         )
         self.watch_switch.grid(row=0, column=2, sticky="w")
 
-        # Trim row (optional start/end time)
+        # Trim row (clear toggle + From / To + Clear button)
         trim_row = ctk.CTkFrame(settings_card, fg_color="transparent")
         trim_row.grid(row=2, column=0, columnspan=4, padx=14, pady=(0, 12), sticky="ew")
 
-        self.trim_label = ctk.CTkLabel(trim_row, text=self._t("trim_label"), text_color=TEXT_MUTED)
-        self.trim_label.grid(row=0, column=0, padx=(0, 8), sticky="w")
+        self.trim_enabled_var = ctk.BooleanVar(value=False)
+        self.trim_checkbox = ctk.CTkCheckBox(
+            trim_row,
+            text=self._t("trim_toggle"),
+            variable=self.trim_enabled_var,
+            fg_color=SPOTIFY_GREEN,
+            hover_color=SPOTIFY_GREEN_HOVER,
+            command=self._on_trim_toggle,
+        )
+        self.trim_checkbox.grid(row=0, column=0, padx=(0, 12), sticky="w")
+
+        self.trim_from_label = ctk.CTkLabel(trim_row, text=self._t("trim_from_lbl"), text_color=TEXT_MUTED)
+        self.trim_from_label.grid(row=0, column=1, padx=(0, 4), sticky="w")
 
         self.start_var = ctk.StringVar()
         self.start_entry = ctk.CTkEntry(
             trim_row,
             textvariable=self.start_var,
             placeholder_text=self._t("trim_from"),
-            width=140,
+            width=85,
             fg_color=INPUT_BG,
             border_color="#333333",
+            state="disabled",
         )
-        self.start_entry.grid(row=0, column=1, padx=(0, 8), sticky="w")
+        self.start_entry.grid(row=0, column=2, padx=(0, 10), sticky="w")
+
+        self.trim_to_label = ctk.CTkLabel(trim_row, text=self._t("trim_to_lbl"), text_color=TEXT_MUTED)
+        self.trim_to_label.grid(row=0, column=3, padx=(0, 4), sticky="w")
 
         self.end_var = ctk.StringVar()
         self.end_entry = ctk.CTkEntry(
             trim_row,
             textvariable=self.end_var,
             placeholder_text=self._t("trim_to"),
-            width=140,
+            width=85,
             fg_color=INPUT_BG,
             border_color="#333333",
+            state="disabled",
         )
-        self.end_entry.grid(row=0, column=2, sticky="w")
+        self.end_entry.grid(row=0, column=4, padx=(0, 10), sticky="w")
+
+        self.trim_clear_btn = ctk.CTkButton(
+            trim_row,
+            text=self._t("trim_clear"),
+            width=75,
+            fg_color="#2A2A2A",
+            hover_color="#3A3A3A",
+            state="disabled",
+            command=self._clear_trim,
+        )
+        self.trim_clear_btn.grid(row=0, column=5, padx=(0, 10), sticky="w")
+
+        self.trim_hint_label = ctk.CTkLabel(
+            trim_row,
+            text=self._t("trim_hint"),
+            font=ctk.CTkFont(size=11),
+            text_color=TEXT_MUTED,
+        )
+        self.trim_hint_label.grid(row=0, column=6, sticky="w")
 
         # Progress & log card
         log_card = ctk.CTkFrame(self, fg_color=CARD_BG, corner_radius=12)
@@ -467,9 +510,13 @@ class MediaDownloaderApp(ctk.CTk):
         self.open_dir_btn.configure(text=self._t("open"))
         self.format_label.configure(text=self._t("format"))
         self.watch_switch.configure(text=self._t("watch_clipboard"))
-        self.trim_label.configure(text=self._t("trim_label"))
+        self.trim_checkbox.configure(text=self._t("trim_toggle"))
+        self.trim_from_label.configure(text=self._t("trim_from_lbl"))
+        self.trim_to_label.configure(text=self._t("trim_to_lbl"))
         self.start_entry.configure(placeholder_text=self._t("trim_from"))
         self.end_entry.configure(placeholder_text=self._t("trim_to"))
+        self.trim_clear_btn.configure(text=self._t("trim_clear"))
+        self.trim_hint_label.configure(text=self._t("trim_hint"))
         self.cancel_btn.configure(text=self._t("cancel"))
         if not self.is_downloading:
             self.status_label.configure(text=self._t("ready"))
@@ -576,10 +623,22 @@ class MediaDownloaderApp(ctk.CTk):
         self._enqueue_url(url)
         self.url_var.set("")
 
+    def _on_trim_toggle(self) -> None:
+        state = "normal" if self.trim_enabled_var.get() else "disabled"
+        self.start_entry.configure(state=state)
+        self.end_entry.configure(state=state)
+        self.trim_clear_btn.configure(state=state)
+        if state == "normal":
+            self.start_entry.focus_set()
+
+    def _clear_trim(self) -> None:
+        self.start_var.set("")
+        self.end_var.set("")
+
     def _enqueue_url(self, url: str) -> None:
-        start_t = self.start_var.get().strip()
-        end_t = self.end_var.get().strip()
-        if not is_valid_timestamp(start_t) or not is_valid_timestamp(end_t):
+        start_t = self.start_var.get().strip() if self.trim_enabled_var.get() else ""
+        end_t = self.end_var.get().strip() if self.trim_enabled_var.get() else ""
+        if (start_t or end_t) and not validate_trim_range(start_t, end_t):
             self.append_log(self._t("invalid_trim"))
             return
         task = DownloadTask(
@@ -592,6 +651,8 @@ class MediaDownloaderApp(ctk.CTk):
         self.task_queue.put(task)
         qsize = self.task_queue.qsize()
         engine = "Spotify (spotDL)" if is_spotify_url(url) else "yt-dlp"
+        if start_t or end_t:
+            engine = f"{engine}, {start_t or '0'} -> {end_t or 'end'}"
         self.append_log(self._t("queued", engine=engine, url=url, qsize=qsize))
 
     def _start_worker_thread(self) -> None:

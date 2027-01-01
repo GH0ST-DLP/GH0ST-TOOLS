@@ -33,6 +33,31 @@ def is_valid_timestamp(text: str) -> bool:
     return not text or bool(TIMESTAMP_RE.match(text))
 
 
+def parse_timestamp_seconds(text: str) -> Optional[float]:
+    """Convert SS, MM:SS, or HH:MM:SS timestamp to seconds, or None if empty/invalid."""
+    text = text.strip()
+    if not text:
+        return None
+    if not TIMESTAMP_RE.match(text):
+        return None
+    parts = text.split(":")
+    total = 0.0
+    for part in parts:
+        total = total * 60.0 + float(part)
+    return total
+
+
+def validate_trim_range(start_t: str, end_t: str) -> bool:
+    """Return True if both timestamps are valid and start < end when both are set."""
+    if not is_valid_timestamp(start_t) or not is_valid_timestamp(end_t):
+        return False
+    s = parse_timestamp_seconds(start_t)
+    e = parse_timestamp_seconds(end_t)
+    if s is not None and e is not None and s >= e:
+        return False
+    return True
+
+
 def is_valid_url(text: str) -> bool:
     """Return True if text looks like an http(s) URL."""
     text = text.strip()
@@ -177,6 +202,7 @@ class DownloaderEngine:
         after = self._snapshot_dir(output_dir)
         targets = [p for p, mtime in after.items() if p not in before or before[p] != mtime]
         if not targets:
+            self._on_log("[Przycinanie] Brak nowych plików do przycięcia (plik mógł już istnieć w folderze).")
             return
 
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
@@ -255,6 +281,7 @@ class DownloaderEngine:
             "outtmpl": os.path.join(task.output_dir, "%(title)s.%(ext)s"),
             "noplaylist": False,
             "ignoreerrors": True,
+            "overwrites": bool(task.start_time.strip() or task.end_time.strip()),
             "logger": _YtDlpLogger(self._on_log),
             "progress_hooks": [progress_hook],
         }
@@ -325,6 +352,8 @@ class DownloaderEngine:
         )
         if audio_provider:
             cmd.extend(["--audio", audio_provider])
+        if task.start_time.strip() or task.end_time.strip():
+            cmd.extend(["--overwrite", "force"])
         if ffmpeg_path:
             cmd.extend(["--ffmpeg", ffmpeg_path])
 

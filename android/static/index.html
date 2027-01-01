@@ -88,14 +88,21 @@
         <button class="fmt-btn" data-fmt="flac">flac</button>
         <button class="fmt-btn" data-fmt="mp4">mp4 (yt-dlp)</button>
       </div>
-      <div class="row" style="margin-top: 10px;">
-        <div style="flex:1;">
-          <label for="startInput" id="startLabel">Wytnij od:</label>
-          <input id="startInput" type="text" placeholder="00:00" />
-        </div>
-        <div style="flex:1;">
-          <label for="endInput" id="endLabel">Do:</label>
-          <input id="endInput" type="text" placeholder="01:30" />
+      <div style="margin-top: 12px;">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; color:#FFF;">
+          <input id="trimToggle" type="checkbox" style="width:16px; height:16px; accent-color:#1DB954;" />
+          <span id="trimToggleLabel">Przytnij fragment (np. 00:30 – 01:45)</span>
+        </label>
+        <div id="trimBox" class="row" style="margin-top: 8px; display:none; align-items:flex-end;">
+          <div style="flex:1;">
+            <label for="startInput" id="startLabel">Od:</label>
+            <input id="startInput" type="text" placeholder="00:30" />
+          </div>
+          <div style="flex:1;">
+            <label for="endInput" id="endLabel">Do:</label>
+            <input id="endInput" type="text" placeholder="01:45" />
+          </div>
+          <button class="btn-dark" id="clearTrimBtn" type="button" style="padding:13px 14px;">Wyczyść</button>
         </div>
       </div>
       <div style="margin-top: 12px;">
@@ -146,8 +153,10 @@
         cancel: "Anuluj",
         recent: "Ostatnio pobrane",
         noFiles: "Brak plików",
-        startLabel: "Wytnij od:",
+        startLabel: "Od:",
         endLabel: "Do:",
+        trimToggle: "Przytnij fragment (np. 00:30 – 01:45)",
+        trimClear: "Wyczyść",
       },
       en: {
         subtitle: "Paste a Spotify, YouTube or SoundCloud link — download starts automatically.",
@@ -158,8 +167,10 @@
         cancel: "Cancel",
         recent: "Recently downloaded",
         noFiles: "No files",
-        startLabel: "Trim from:",
+        startLabel: "From:",
         endLabel: "To:",
+        trimToggle: "Trim segment (e.g. 00:30 – 01:45)",
+        trimClear: "Clear",
       },
     };
 
@@ -176,6 +187,8 @@
       document.getElementById("recentLabel").textContent = t.recent;
       document.getElementById("startLabel").textContent = t.startLabel;
       document.getElementById("endLabel").textContent = t.endLabel;
+      document.getElementById("trimToggleLabel").textContent = t.trimToggle;
+      document.getElementById("clearTrimBtn").textContent = t.trimClear;
       document.getElementById("langPl").classList.toggle("active", currentLang === "pl");
       document.getElementById("langEn").classList.toggle("active", currentLang === "en");
     }
@@ -191,6 +204,16 @@
       });
     });
 
+    const trimToggle = document.getElementById("trimToggle");
+    const trimBox = document.getElementById("trimBox");
+    trimToggle.addEventListener("change", () => {
+      trimBox.style.display = trimToggle.checked ? "flex" : "none";
+    });
+    document.getElementById("clearTrimBtn").addEventListener("click", () => {
+      document.getElementById("startInput").value = "";
+      document.getElementById("endInput").value = "";
+    });
+
     async function enqueueUrl(rawUrl) {
       const url = (rawUrl || "").trim();
       if (!url) return;
@@ -202,8 +225,8 @@
             url,
             fmt: selectedFmt,
             output_dir: dirInput.value.trim() || null,
-            start_time: document.getElementById("startInput").value.trim(),
-            end_time: document.getElementById("endInput").value.trim(),
+            start_time: trimToggle.checked ? document.getElementById("startInput").value.trim() : "",
+            end_time: trimToggle.checked ? document.getElementById("endInput").value.trim() : "",
           }),
         });
         if (res.ok) {
