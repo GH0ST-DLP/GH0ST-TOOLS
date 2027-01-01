@@ -186,12 +186,18 @@ class DownloaderEngine:
             self._on_log(f"[yt-dlp] Błąd: {exc}")
             return False
 
-    def _run_spotdl(self, task: DownloadTask, ffmpeg_path: Optional[str]) -> bool:
+    def _run_spotdl(
+        self,
+        task: DownloadTask,
+        ffmpeg_path: Optional[str],
+        audio_provider: Optional[str] = None,
+    ) -> bool:
         fmt = task.fmt if task.fmt in AUDIO_FORMATS else "mp3"
-        if task.fmt not in AUDIO_FORMATS:
+        if task.fmt not in AUDIO_FORMATS and audio_provider is None:
             self._on_log(f"[spotDL] Spotify obsługuje tylko audio — używam {fmt}.")
 
-        self._on_log(f"[spotDL] Start: {task.url} ({fmt})")
+        provider_note = f" [{audio_provider}]" if audio_provider else ""
+        self._on_log(f"[spotDL] Start: {task.url} ({fmt}){provider_note}")
         self._on_progress(0.05, "spotDL: Pobieranie metadanych ze Spotify...")
 
         cmd = [
@@ -205,9 +211,12 @@ class DownloaderEngine:
             "--format",
             fmt,
         ]
+        if audio_provider:
+            cmd.extend(["--audio", audio_provider])
         if ffmpeg_path:
             cmd.extend(["--ffmpeg", ffmpeg_path])
 
+        saw_ssl_err = False
         try:
             proc = subprocess.Popen(
                 cmd,
@@ -228,6 +237,8 @@ class DownloaderEngine:
                 line = raw_line.strip()
                 if not line:
                     continue
+                if "SSLEOFError" in line or ("music.youtube.com" in line and "SSLError" in line):
+                    saw_ssl_err = True
                 self._on_log(f"[spotDL] {line}")
                 if "Downloaded" in line:
                     self._on_progress(0.85, "spotDL: Pobieranie utworów...")
@@ -245,6 +256,9 @@ class DownloaderEngine:
                 self._on_progress(1.0, "spotDL: Zakończono")
                 self._on_log("[spotDL] Zakończono pomyślnie.")
                 return True
+            if saw_ssl_err and audio_provider is None:
+                self._on_log("[spotDL] Błąd SSL z YouTube Music — ponawiam przez standardowy provider YouTube...")
+                return self._run_spotdl(task, ffmpeg_path, audio_provider="youtube")
             self._on_log(f"[spotDL] Błąd (kod {rc})")
             return False
         except Exception as exc:
